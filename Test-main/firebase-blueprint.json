@@ -1,0 +1,279 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "An inventory item available for sale in the POS catalog.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated merchant owner UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Product display name."
+        },
+        "sku": {
+          "type": "string",
+          "description": "Stock keeping unit code."
+        },
+        "category": {
+          "type": "string",
+          "description": "Product category label."
+        },
+        "priceCents": {
+          "type": "integer",
+          "description": "Selling unit price in cents."
+        },
+        "costCents": {
+          "type": "integer",
+          "description": "Unit cost in cents."
+        },
+        "stockQuantity": {
+          "type": "integer",
+          "description": "Current live stock count on hand."
+        },
+        "lowStockThreshold": {
+          "type": "integer",
+          "description": "Alert threshold when stock drops at or below this count."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the product is active on the POS register."
+        },
+        "barcode": {
+          "type": "string",
+          "description": "Optional barcode or UPC string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when product was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when product was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "sku",
+        "category",
+        "priceCents",
+        "costCents",
+        "stockQuantity",
+        "lowStockThreshold",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A completed or refunded customer payment transaction.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated merchant owner UID."
+        },
+        "receiptNumber": {
+          "type": "string",
+          "description": "Formatted receipt number e.g. POS-1001."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["COMPLETED", "REFUNDED"],
+          "description": "Payment transaction status."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["CARD", "CASH", "TAP_TO_PAY", "DIGITAL_WALLET"],
+          "description": "Payment tender method."
+        },
+        "subtotalCents": {
+          "type": "integer",
+          "description": "Pre-tax subtotal in cents."
+        },
+        "taxCents": {
+          "type": "integer",
+          "description": "Calculated sales tax in cents."
+        },
+        "discountCents": {
+          "type": "integer",
+          "description": "Applied discount in cents."
+        },
+        "totalCents": {
+          "type": "integer",
+          "description": "Final charged total in cents."
+        },
+        "amountTenderedCents": {
+          "type": "integer",
+          "description": "Amount tendered by customer in cents."
+        },
+        "changeDueCents": {
+          "type": "integer",
+          "description": "Change returned to customer in cents."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total unit quantity across all line items."
+        },
+        "itemsSummary": {
+          "type": "string",
+          "description": "Compact summary string of purchased items."
+        },
+        "customerNote": {
+          "type": "string",
+          "description": "Optional customer or order note."
+        },
+        "refundReason": {
+          "type": "string",
+          "description": "Optional reason provided when refunding an order."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order payment completed (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "receiptNumber",
+        "status",
+        "paymentMethod",
+        "subtotalCents",
+        "taxCents",
+        "discountCents",
+        "totalCents",
+        "amountTenderedCents",
+        "changeDueCents",
+        "itemCount",
+        "itemsSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderLineItem": {
+      "title": "OrderLineItem",
+      "description": "An immutable line item snapshot belonging to a POS order.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated merchant owner UID."
+        },
+        "orderId": {
+          "type": "string",
+          "description": "Parent order document ID."
+        },
+        "productId": {
+          "type": "string",
+          "description": "Referenced inventory product ID."
+        },
+        "productName": {
+          "type": "string",
+          "description": "Product name snapshot at time of sale."
+        },
+        "sku": {
+          "type": "string",
+          "description": "SKU snapshot at time of sale."
+        },
+        "unitPriceCents": {
+          "type": "integer",
+          "description": "Unit price in cents at time of sale."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Quantity sold."
+        },
+        "lineTotalCents": {
+          "type": "integer",
+          "description": "Unit price multiplied by quantity in cents."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when line item was recorded (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "orderId",
+        "productId",
+        "productName",
+        "sku",
+        "unitPriceCents",
+        "quantity",
+        "lineTotalCents",
+        "createdAt"
+      ]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Merchant store configuration including store name, tax rate, and receipt counter.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated merchant owner UID."
+        },
+        "storeName": {
+          "type": "string",
+          "description": "Merchant store display name."
+        },
+        "taxRateBps": {
+          "type": "integer",
+          "description": "Sales tax rate in basis points (e.g. 825 for 8.25%)."
+        },
+        "receiptCounter": {
+          "type": "integer",
+          "description": "Monotonically increasing receipt sequence number."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were initialized (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "storeName",
+        "taxRateBps",
+        "receiptCounter",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Merchant's real-time product inventory catalog."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Merchant's real-time customer payment transactions."
+    },
+    "/users/{userId}/orders/{orderId}/lineItems/{lineItemId}": {
+      "schema": { "$ref": "#/entities/OrderLineItem" },
+      "description": "Immutable itemized receipt rows for a POS order."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Merchant store settings and sequential receipt counter."
+    }
+  }
+}

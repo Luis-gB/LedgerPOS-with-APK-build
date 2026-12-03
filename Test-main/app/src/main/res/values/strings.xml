@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">LedgerPOS</string>
+    <string name="nav_register">Register</string>
+    <string name="nav_checkout">Checkout</string>
+    <string name="nav_inventory">Inventory</string>
+    <string name="nav_sales">Sales</string>
+    <string name="nav_local_inventory">Local DB</string>
+    <string name="cd_pos_hero">Boutique retail counter with point-of-sale terminal</string>
+    <string name="cd_empty_register">Organized inventory boxes and contactless card terminal</string>
+    <string name="cd_store_settings">Store settings and account</string>
+    <string name="cd_add_product">Add new product</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="action_sign_in_google">Sign in with Google</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="action_load_starter_catalog">Load Starter Catalog</string>
+    <string name="action_review_and_pay">Review &amp; Pay</string>
+    <string name="action_complete_payment">Complete Payment</string>
+    <string name="action_finalize_sale">Finalize Sale</string>
+    <string name="action_refund_order">Refund &amp; Restock</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "LedgerPOS",
+  "description": "Real-time point-of-sale app for managing product inventory, processing customer payments, and tracking live sales transactions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

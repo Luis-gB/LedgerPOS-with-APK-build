@@ -1,0 +1,223 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- PRODUCT VALIDATION ---
+    function isValidProduct(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 32 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.priceCents is int && data.priceCents >= 0 && data.priceCents <= 100000000 &&
+             data.costCents is int && data.costCents >= 0 && data.costCents <= 100000000 &&
+             data.stockQuantity is int && data.stockQuantity >= 0 && data.stockQuantity <= 1000000 &&
+             data.lowStockThreshold is int && data.lowStockThreshold >= 0 && data.lowStockThreshold <= 10000 &&
+             data.active is bool &&
+             (!('barcode' in data) || (data.barcode is string && data.barcode.size() <= 64)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- ORDER VALIDATION ---
+    function isValidOrderStatus(status) {
+      return status in ['COMPLETED', 'REFUNDED'];
+    }
+
+    function isValidPaymentMethod(method) {
+      return method in ['CARD', 'CASH', 'TAP_TO_PAY', 'DIGITAL_WALLET'];
+    }
+
+    function isValidOrder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.receiptNumber is string && data.receiptNumber.size() >= 1 && data.receiptNumber.size() <= 32 &&
+             data.status is string && isValidOrderStatus(data.status) &&
+             data.paymentMethod is string && isValidPaymentMethod(data.paymentMethod) &&
+             data.subtotalCents is int && data.subtotalCents >= 0 && data.subtotalCents <= 1000000000 &&
+             data.taxCents is int && data.taxCents >= 0 && data.taxCents <= 1000000000 &&
+             data.discountCents is int && data.discountCents >= 0 && data.discountCents <= 1000000000 &&
+             data.totalCents is int && data.totalCents >= 0 && data.totalCents <= 1000000000 &&
+             data.amountTenderedCents is int && data.amountTenderedCents >= data.totalCents && data.amountTenderedCents <= 1000000000 &&
+             data.changeDueCents is int && data.changeDueCents >= 0 && data.changeDueCents <= 1000000000 &&
+             data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 10000 &&
+             data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 300 &&
+             (!('customerNote' in data) || (data.customerNote is string && data.customerNote.size() <= 200)) &&
+             (!('refundReason' in data) || (data.refundReason is string && data.refundReason.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- ORDER LINE ITEM VALIDATION ---
+    function isValidLineItem(data, userId, orderId) {
+      return data.userId is string && data.userId == userId &&
+             data.orderId is string && data.orderId == orderId &&
+             data.productId is string && isValidId(data.productId) &&
+             data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 80 &&
+             data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 32 &&
+             data.unitPriceCents is int && data.unitPriceCents >= 0 && data.unitPriceCents <= 100000000 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 10000 &&
+             data.lineTotalCents is int && data.lineTotalCents >= 0 && data.lineTotalCents <= 1000000000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- STORE SETTINGS VALIDATION ---
+    function isValidStoreSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 60 &&
+             data.taxRateBps is int && data.taxRateBps >= 0 && data.taxRateBps <= 2500 &&
+             data.receiptCounter is int && data.receiptCounter >= 1000 && data.receiptCounter <= 100000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- USER SCOPED COLLECTIONS ---
+    match /users/{userId} {
+
+      // 1. Product Inventory Catalog
+      match /products/{productId} {
+        allow get: if isOwner(userId) && isValidId(productId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(productId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'sku', 'category', 'priceCents', 'costCents',
+                           'stockQuantity', 'lowStockThreshold', 'active', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'sku', 'category', 'priceCents', 'costCents',
+                           'stockQuantity', 'lowStockThreshold', 'active', 'barcode', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidProduct(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(productId) &&
+                         isValidProduct(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Edit product details or stock level
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'sku', 'category', 'priceCents', 'costCents',
+                             'stockQuantity', 'lowStockThreshold', 'active', 'barcode', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(productId);
+      }
+
+      // 2. Customer Payment Orders (Immutable Audit Ledger; only COMPLETED -> REFUNDED transition allowed)
+      match /orders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'receiptNumber', 'status', 'paymentMethod',
+                           'subtotalCents', 'taxCents', 'discountCents', 'totalCents',
+                           'amountTenderedCents', 'changeDueCents', 'itemCount', 'itemsSummary',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'receiptNumber', 'status', 'paymentMethod',
+                           'subtotalCents', 'taxCents', 'discountCents', 'totalCents',
+                           'amountTenderedCents', 'changeDueCents', 'itemCount', 'itemsSummary',
+                           'customerNote', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().status == 'COMPLETED' &&
+                         isValidOrder(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         isValidOrder(incoming(), userId) &&
+                         existing().status == 'COMPLETED' &&
+                         incoming().status == 'REFUNDED' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'refundReason', 'updatedAt']);
+
+        allow delete: if false;
+
+        // 2a. Order Line Items (Atomic creation with parent order, immutable thereafter)
+        match /lineItems/{lineItemId} {
+          allow get: if isOwner(userId) && isValidId(orderId) && isValidId(lineItemId);
+          allow list: if isOwner(userId) && isValidId(orderId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(orderId) &&
+                           isValidId(lineItemId) &&
+                           incoming().keys().hasAll([
+                             'userId', 'orderId', 'productId', 'productName', 'sku',
+                             'unitPriceCents', 'quantity', 'lineTotalCents', 'createdAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'orderId', 'productId', 'productName', 'sku',
+                             'unitPriceCents', 'quantity', 'lineTotalCents', 'createdAt'
+                           ]) &&
+                           isValidLineItem(incoming(), userId, orderId) &&
+                           existsAfter(/databases/$(database)/documents/users/$(userId)/orders/$(orderId));
+
+          allow update: if false;
+          allow delete: if false;
+        }
+      }
+
+      // 3. Store Settings & Receipt Sequence
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(settingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'storeName', 'taxRateBps', 'receiptCounter', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'storeName', 'taxRateBps', 'receiptCounter', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidStoreSettings(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         isValidStoreSettings(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'storeName', 'taxRateBps', 'receiptCounter', 'updatedAt'
+                         ]);
+
+        allow delete: if false;
+      }
+    }
+  }
+}
